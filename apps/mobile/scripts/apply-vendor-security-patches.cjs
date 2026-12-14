@@ -107,4 +107,20 @@ patchPackage('brace-expansion', '1.1.21', [
   },
 ]);
 
-process.stdout.write('Applied verified vendor security patches (image-size, node-forge, braces, brace-expansion).\n');
+// 5. react-native-screens (Android 15+ edge-to-edge: avoid deprecated Window status/nav bar color APIs)
+patchPackage('react-native-screens', '4.16.0', [
+  {
+    relativePath: 'android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt',
+    vulnerableSource: `    internal fun setColor(\n        screen: Screen,\n        activity: Activity?,\n        context: ReactContext?,\n    ) {\n        if (activity == null || context == null) {\n            return\n        }`,
+    securedSource: `    internal fun setColor(\n        screen: Screen,\n        activity: Activity?,\n        context: ReactContext?,\n    ) {\n        // CLAUDYGOD_ANDROID_15_EDGE_TO_EDGE: avoid deprecated Window.get/setStatusBarColor on API 35+ or edge-to-edge\n        if (activity == null || context == null || Build.VERSION.SDK_INT >= 35 || EdgeToEdgeDetector.ENABLED) {\n            return\n        }`,
+    marker: 'CLAUDYGOD_ANDROID_15_EDGE_TO_EDGE',
+  },
+  {
+    relativePath: 'android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt',
+    vulnerableSource: `    internal fun setNavigationBarColor(\n        screen: Screen,\n        activity: Activity?,\n    ) {\n        if (activity == null) {\n            return\n        }`,
+    securedSource: `    internal fun setNavigationBarColor(\n        screen: Screen,\n        activity: Activity?,\n    ) {\n        // CLAUDYGOD_ANDROID_15_EDGE_TO_EDGE_NAV: avoid deprecated Window.get/setNavigationBarColor on API 35+ or edge-to-edge\n        if (activity == null || Build.VERSION.SDK_INT >= 35 || EdgeToEdgeDetector.ENABLED) {\n            return\n        }`,
+    marker: 'CLAUDYGOD_ANDROID_15_EDGE_TO_EDGE_NAV',
+  },
+]);
+
+process.stdout.write('Applied verified vendor security patches (image-size, node-forge, braces, brace-expansion, react-native-screens).\n');
