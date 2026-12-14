@@ -3,6 +3,7 @@ const path = require('node:path');
 const {
   withAndroidManifest,
   withAndroidStyles,
+  withAppBuildGradle,
   withDangerousMod,
   withGradleProperties,
 } = require('expo/config-plugins');
@@ -42,6 +43,20 @@ module.exports = function withAndroidPlayCompliance(config) {
   config = withGradleProperties(config, (modConfig) => {
     upsertGradleProperty(modConfig.modResults, 'android.enableMinifyInReleaseBuilds', 'true');
     upsertGradleProperty(modConfig.modResults, 'android.enableShrinkResourcesInReleaseBuilds', 'true');
+    upsertGradleProperty(modConfig.modResults, 'android.enableR8.fullMode', 'true');
+    upsertGradleProperty(modConfig.modResults, 'android.r8.optimizedResourceShrinking', 'true');
+    return modConfig;
+  });
+
+  config = withAppBuildGradle(config, (modConfig) => {
+    if (modConfig.modResults.language === 'groovy') {
+      // proguard-android.txt includes -dontoptimize; switch to proguard-android-optimize.txt
+      // so R8 runs full code optimization in release builds.
+      modConfig.modResults.contents = modConfig.modResults.contents.replace(
+        /getDefaultProguardFile\((['"])proguard-android\.txt\1\)/g,
+        'getDefaultProguardFile($1proguard-android-optimize.txt$1)',
+      );
+    }
     return modConfig;
   });
 
