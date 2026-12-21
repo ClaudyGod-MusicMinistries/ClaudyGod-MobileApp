@@ -32,3 +32,24 @@ test('mobile feed and youtube endpoints enforce sole admin approval (no direct Y
   assert.match(mobileRoutesSource, /publicContentQuerySchema/);
   assert.match(mobileServiceSource, /AND visibility = 'published'/);
 });
+
+test('all privileged admin routers enforce requirePrivilegedMfa', () => {
+  const privilegedRouteFiles = [
+    'src/modules/notifications/notifications.routes.ts',
+    'src/modules/ads/ads.routes.ts',
+    'src/modules/ai/ai.routes.ts',
+    'src/modules/analytics/analytics.routes.ts',
+    'src/modules/admin/admin.routes.ts',
+    'src/modules/admin/storage.routes.ts',
+    'src/modules/appConfig/appConfig.routes.ts',
+    'src/modules/wordOfDay/wordOfDay.routes.ts',
+    'src/modules/youtube/youtube.routes.ts',
+    'src/modules/website/website.routes.ts',
+    'src/modules/website/website-storage.routes.ts',
+  ];
+
+  for (const relPath of privilegedRouteFiles) {
+    const src = fs.readFileSync(path.join(apiRoot, relPath), 'utf8');
+    assert.match(src, /requirePrivilegedMfa/, `${relPath} must enforce requirePrivilegedMfa`);
+  }
+});
