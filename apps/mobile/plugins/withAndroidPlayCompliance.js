@@ -19,6 +19,7 @@ ${PROGUARD_MARKER}
 -keep class * extends expo.modules.kotlin.sharedobjects.SharedObject { *; }
 -keep enum * implements expo.modules.kotlin.types.Enumerable { *; }
 -keep class expo.modules.kotlin.records.** { *; }
+-keep class expo.modules.kotlin.allocators.** { *; }
 -keep @expo.modules.kotlin.records.Field class * { *; }
 -keepclassmembers class * {
   @expo.modules.kotlin.records.Field <fields>;
