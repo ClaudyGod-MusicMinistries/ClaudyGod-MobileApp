@@ -213,7 +213,7 @@ export const createDonationIntentSchema = z
 
 export const engagementListQuerySchema = z
   .object({
-    limit: z.coerce.number().int().min(1).max(50).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
     windowDays: z.coerce.number().int().min(1).max(365).optional(),
   })
   .strict();

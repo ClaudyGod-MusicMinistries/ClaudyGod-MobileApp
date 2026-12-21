@@ -1,6 +1,8 @@
 import type { UserRole } from '../modules/auth/auth.types';
 
 export const CAPABILITIES = [
+  'profile.self_manage',
+  'library.self_manage',
   'security.self_manage',
   'content.read',
   'content.manage',
@@ -26,7 +28,12 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
-const CREATOR_CAPABILITIES: Capability[] = ['security.self_manage'];
+const CLIENT_CAPABILITIES: Capability[] = [
+  'profile.self_manage',
+  'library.self_manage',
+  'security.self_manage',
+];
+const CREATOR_CAPABILITIES: Capability[] = [...CLIENT_CAPABILITIES];
 const MODERATOR_CAPABILITIES: Capability[] = [
   ...CREATOR_CAPABILITIES,
   'live.manage',
@@ -53,7 +60,7 @@ const ADMIN_CAPABILITIES: Capability[] = [
 ];
 
 export const ROLE_CAPABILITIES: Readonly<Record<UserRole, readonly Capability[]>> = Object.freeze({
-  CLIENT: Object.freeze([]),
+  CLIENT: Object.freeze(CLIENT_CAPABILITIES),
   CREATOR: Object.freeze(CREATOR_CAPABILITIES),
   MODERATOR: Object.freeze(MODERATOR_CAPABILITIES),
   ADMIN: Object.freeze(ADMIN_CAPABILITIES),

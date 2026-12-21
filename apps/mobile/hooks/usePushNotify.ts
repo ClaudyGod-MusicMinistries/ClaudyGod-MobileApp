@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { AppState } from 'react-native';
 import { useRouter } from 'expo-router';
 import { pushNotificationService } from '../services/pushNotificationService';
+import { queryClient } from '../lib/queryClient';
 
 export interface UsePushNotificationsReturn {
   isEnabled: boolean;
@@ -69,18 +70,32 @@ export const usePushNotifications = (): UsePushNotificationsReturn => {
 
   // Listen for user tapping a push notification banner to deep-link to the content
   useEffect(() => {
-    let cleanup: (() => void) | null = null;
+    let cleanupResponse: (() => void) | null = null;
+    let cleanupReceived: (() => void) | null = null;
+
     void pushNotificationService.addNotificationResponseListener((data) => {
+      void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      void queryClient.invalidateQueries({ queryKey: ['live-sessions'] });
       const route = typeof data?.route === 'string' ? data.route : null;
       if (route) {
         router.push(route as never);
       }
     }).then((unsub) => {
-      cleanup = unsub;
+      cleanupResponse = unsub;
+    });
+
+    // Real-time feed & live status refresh when a push notification arrives in the foreground
+    void pushNotificationService.addNotificationReceivedListener(() => {
+      void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      void queryClient.invalidateQueries({ queryKey: ['live-sessions'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-app-config'] });
+    }).then((unsub) => {
+      cleanupReceived = unsub;
     });
 
     return () => {
-      cleanup?.();
+      cleanupResponse?.();
+      cleanupReceived?.();
     };
   }, [router]);
 

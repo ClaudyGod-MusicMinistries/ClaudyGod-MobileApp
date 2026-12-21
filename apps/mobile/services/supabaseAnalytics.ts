@@ -66,6 +66,8 @@ export async function trackPlayEvent(input: PlayEventInput): Promise<void> {
       title: input.title,
       source: input.source ?? 'unknown',
     });
+    void queryClient.invalidateQueries({ queryKey: ['me-metrics'] });
+    void queryClient.invalidateQueries({ queryKey: ['feed'] });
     reportBreadcrumb({ category: 'engagement', message: 'play-event recorded', level: 'info', data: { source: input.source } });
   } catch (error) {
     // This used to fail completely silently — a genuinely broken recording
@@ -100,9 +102,16 @@ export async function subscribeToLiveAlerts(channelId: string, label?: string): 
   }
 }
 
-export async function fetchUserProfileMetrics() {
+export async function fetchUserProfileMetrics(): Promise<{
+  email: string;
+  displayName: string;
+  totalPlays: number;
+  liveSubscriptions: number;
+  synced: boolean;
+}> {
   try {
-    return await fetchMeMetrics();
+    const metrics = await fetchMeMetrics();
+    return { ...metrics, synced: true };
   } catch {
     const { user } = await getStoredMobileSession();
     const emailPrefix = user?.email ? user.email.split('@')[0] : '';
@@ -111,6 +120,7 @@ export async function fetchUserProfileMetrics() {
       displayName: user?.displayName ?? emailPrefix,
       totalPlays: 0,
       liveSubscriptions: 0,
+      synced: false,
     };
   }
 }

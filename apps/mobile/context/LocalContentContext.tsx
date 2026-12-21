@@ -1,6 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { fetchInstallationRecentlyPlayed, fetchMeRecentlyPlayed, type FeedCardItem } from '../services/contentService';
-import { addFavorite, addHistory, clearHistory, getFavorites, getHistory, removeFavorite } from '../lib/localUserStorage';
+import {
+  addFavorite,
+  addHistory,
+  clearAccountLibraryCache,
+  clearHistory,
+  getFavorites,
+  getHistory,
+  getStorageOwner,
+  removeFavorite,
+  setStorageOwner,
+} from '../lib/localUserStorage';
 import { getStoredMobileSession, subscribeToMobileAuthStateChange } from '../services/authService';
 import { fetchMeLibrary, removeMeLibraryItem, saveMeLibraryItem, type MeLibraryItem } from '../services/userFlowService';
 
@@ -44,11 +56,23 @@ export function LocalContentProvider({ children }: { children: ReactNode }) {
     const generation = ++loadGeneration.current;
     setSyncError(null);
     try {
-      const [session, localFavorites, localHistory] = await Promise.all([
-        getStoredMobileSession(),
+      const storageOwner = await getStorageOwner();
+      const [session] = await Promise.all([getStoredMobileSession()]);
+
+      // If a previous signed-in user's cache is still on disk and we are now
+      // in Guest Mode or signed into a DIFFERENT user account, purge the stale
+      // account cache first so User A's library never leaks into User B's profile.
+      const currentOwner = session.user?.id ?? 'guest';
+      if (storageOwner !== 'guest' && storageOwner !== currentOwner) {
+        await clearAccountLibraryCache();
+      }
+
+      const [localFavorites, localHistory] = await Promise.all([
         getFavorites(),
         getHistory(),
       ]);
+      const canMigrateGuestItems = storageOwner === 'guest';
+
       let serverFavorites: FeedCardItem[] | null = null;
       let serverHistory: FeedCardItem[] | null = null;
       let serverSyncError: string | null = null;
@@ -59,9 +83,9 @@ export function LocalContentProvider({ children }: { children: ReactNode }) {
             fetchMeRecentlyPlayed(100),
           ]);
           const accountFavorites = accountLibrary.liked.map(toFeedItem);
-          const guestOnlyFavorites = localFavorites.filter(
-            (local) => !accountFavorites.some((server) => server.id === local.id),
-          );
+          const guestOnlyFavorites = canMigrateGuestItems
+            ? localFavorites.filter((local) => !accountFavorites.some((server) => server.id === local.id))
+            : [];
           // Signing in must not silently discard items saved as a guest. Migrate
           // them best-effort, via allSettled rather than all: a single failed
           // item must not throw into the catch below and roll the account data
@@ -75,10 +99,13 @@ export function LocalContentProvider({ children }: { children: ReactNode }) {
               imageUrl: item.imageUrl, mediaUrl: item.mediaUrl, duration: item.duration,
             })));
           }
+          await setStorageOwner(session.user.id);
           serverFavorites = [...guestOnlyFavorites, ...accountFavorites];
           serverHistory = [
             ...accountHistory,
-            ...localHistory.filter((local) => !accountHistory.some((server) => server.id === local.id)),
+            ...(canMigrateGuestItems
+              ? localHistory.filter((local) => !accountHistory.some((server) => server.id === local.id))
+              : []),
           ].slice(0, 100);
         } catch (error) {
           serverSyncError = error instanceof Error ? error.message : 'Account library synchronization failed.';
@@ -161,6 +188,9 @@ export function LocalContentProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleFavorite = useCallback(async (item: FeedCardItem) => {
+    if (Platform.OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    }
     if (favorites.some((entry) => entry.id === item.id)) await removeFromFavorites(item.id);
     else await addToFavorites(item);
   }, [addToFavorites, favorites, removeFromFavorites]);
