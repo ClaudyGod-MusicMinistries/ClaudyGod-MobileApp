@@ -16,6 +16,29 @@ import {
 
 export const youtubeRouter = Router();
 
+const ALLOWED_THUMBNAIL_HOSTS = new Set([
+  'i.ytimg.com',
+  'i1.ytimg.com',
+  'i2.ytimg.com',
+  'i3.ytimg.com',
+  'i4.ytimg.com',
+  'img.youtube.com',
+  'yt3.ggpht.com',
+]);
+
+function parseSafeThumbnailSrc(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:' || !ALLOWED_THUMBNAIL_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 // Public thumbnail proxy — allows browsers on networks that block or connection-reset
 // i.ytimg.com (net::ERR_CONNECTION_RESET) to load thumbnails reliably through the ClaudyGod API.
 youtubeRouter.get(
@@ -26,12 +49,11 @@ youtubeRouter.get(
       res.status(400).end();
       return;
     }
-    const preferredSrc = typeof req.query.src === 'string' && req.query.src.startsWith('https://')
-      ? req.query.src
-      : undefined;
+    const preferredSrc = parseSafeThumbnailSrc(req.query.src);
     const result = await getYouTubeThumbnailBuffer(videoId, preferredSrc);
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
     res.status(200).send(result.buffer);

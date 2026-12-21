@@ -10,6 +10,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { useAppTheme } from '../util/colorScheme';
+import { sanitizeUserErrorMessage } from '../util/errorSanitizer';
 
 type AppModalTone = 'success' | 'error' | 'info' | 'warning' | 'danger';
 
@@ -62,7 +63,11 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
 
   const hideModal = useCallback(() => setModal(null), []);
   const showModal = useCallback((payload: AppModalPayload) => {
-    setModal({ dismissible: true, tone: 'info', ...payload });
+    const tone = payload.tone ?? 'info';
+    const safeMessage = payload.message && (tone === 'error' || tone === 'danger' || tone === 'warning')
+      ? sanitizeUserErrorMessage(payload.message)
+      : payload.message;
+    setModal({ dismissible: true, tone, ...payload, message: safeMessage });
   }, []);
 
   const value = useMemo(() => ({ showModal, hideModal }), [hideModal, showModal]);

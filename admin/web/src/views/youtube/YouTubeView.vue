@@ -96,8 +96,8 @@
                 class="text-[10px] font-semibold bg-transparent text-ink focus:outline-none cursor-pointer"
                 @click.stop
               >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
+                <option value="draft">Draft (pending approval)</option>
+                <option value="published">Published (live on mobile)</option>
               </select>
             </div>
           </div>
@@ -429,7 +429,7 @@ const videos        = ref<YouTubeVideoItem[]>([]);
 const selected      = ref(new Set<string>());
 const brokenImages  = ref(new Set<string>());
 const searchQuery   = ref('');
-const globalVisibility = ref<'published' | 'draft'>('published');
+const globalVisibility = ref<'published' | 'draft'>('draft');
 const globalContentType = ref<'video' | 'audio'>('video');
 const nextPageToken = ref<string | null>(null);
 
@@ -437,7 +437,7 @@ const nextPageToken = ref<string | null>(null);
 const sendModalOpen = ref(false);
 const sendModalVideo = ref<YouTubeVideoItem | null>(null);
 const sendModalSections = ref<string[]>([]);
-const sendModalVisibility = ref<'draft' | 'published'>('published');
+const sendModalVisibility = ref<'draft' | 'published'>('draft');
 const sendModalContentType = ref<'video' | 'audio'>('video');
 const sendModalSaving = ref(false);
 
@@ -652,7 +652,7 @@ function onCardClick(video: YouTubeVideoItem): void {
 function openSendModal(video: YouTubeVideoItem): void {
   sendModalVideo.value = video;
   sendModalSections.value = [...video.suggestedAppSections];
-  sendModalVisibility.value = 'published';
+  sendModalVisibility.value = 'draft';
   const isAudioSignal = /(song|worship|praise|hymn|audio|album|track|single|melody)/i.test(`${video.title} ${video.description}`);
   sendModalContentType.value = isAudioSignal && !/(full message|sermon|interview|conference)/i.test(video.title) ? 'audio' : 'video';
   sendModalOpen.value = true;
@@ -740,7 +740,7 @@ async function triggerSyncAll(): Promise<void> {
   syncing.value = true;
   try {
     const { queued } = await triggerSync();
-    ui.addToast({ tone: 'success', title: `Synced ${queued} video${queued !== 1 ? 's' : ''} to Content` });
+    ui.addToast({ tone: 'success', title: `Synced ${queued} video${queued !== 1 ? 's' : ''} as Draft (pending approval)` });
     syncStatus.value = await getSyncStatus();
     try {
       importQueue.value = await listImportQueue();

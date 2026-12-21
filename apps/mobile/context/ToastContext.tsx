@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { sanitizeUserErrorMessage } from '../util/errorSanitizer';
 
 export type ToastTone = 'success' | 'error' | 'info' | 'warning';
 
@@ -42,7 +43,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       tone: toast.tone ?? 'info',
       durationMs: toast.durationMs ?? 3600,
       title: toast.title,
-      message: toast.message,
+      message: toast.message && (toast.tone === 'error' || toast.tone === 'warning')
+        ? sanitizeUserErrorMessage(toast.message)
+        : toast.message,
     };
 
     setToasts((current) => [...current.slice(-2), nextToast]);

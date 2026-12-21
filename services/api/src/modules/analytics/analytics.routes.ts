@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../../lib/asyncHandler';
 import { validateSchema } from '../../lib/validation';
 import { authenticate } from '../../middleware/authenticate';
+import { requirePrivilegedMfa } from '../../middleware/requirePrivilegedMfa';
 import { requireCapability } from '../../middleware/rbac';
 import { adminContentInsightsQuerySchema, mostPlayedQuerySchema } from './analytics.schema';
 import {
@@ -27,8 +28,7 @@ analyticsRouter.get(
 
 export const adminAnalyticsRouter = Router();
 
-adminAnalyticsRouter.use(authenticate);
-adminAnalyticsRouter.use(requireCapability('analytics.read'));
+adminAnalyticsRouter.use(authenticate, requirePrivilegedMfa, requireCapability('analytics.read'));
 
 adminAnalyticsRouter.get(
   '/overview',

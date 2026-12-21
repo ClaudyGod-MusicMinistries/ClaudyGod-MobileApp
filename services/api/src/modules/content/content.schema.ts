@@ -214,6 +214,24 @@ export const listContentQuerySchema = z
     limit: value.pageSize ?? value.limit ?? 20,
   }));
 
+export const publicContentQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    pageSize: z.coerce.number().int().min(1).max(100).optional(),
+    type: contentFilterTypeSchema.optional(),
+    section: optionalTrimmedSearchSchema,
+    search: optionalTrimmedSearchSchema,
+    updatedAfter: optionalUpdatedAfterSchema,
+    sort: contentSortFieldSchema.optional(),
+    sortDir: sortDirSchema.optional(),
+  })
+  .strict()
+  .transform((value) => ({
+    ...value,
+    limit: value.pageSize ?? value.limit ?? 20,
+  }));
+
 export const trendingContentQuerySchema = z
   .object({
     period: z.enum(['hourly', 'daily', 'weekly']).default('daily'),

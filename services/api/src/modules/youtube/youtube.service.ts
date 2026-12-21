@@ -32,7 +32,11 @@ async function rehostThumbnail(videoId: string, sourceUrl: string): Promise<stri
         },
       });
       if (!response.ok) continue;
-      const contentType = response.headers.get('content-type') || 'image/jpeg';
+      const rawContentType = (response.headers.get('content-type') || 'image/jpeg').split(';')[0]!.trim().toLowerCase();
+      if (!/^image\/(jpeg|jpg|png|webp|avif|gif)$/.test(rawContentType)) {
+        continue;
+      }
+      const contentType = rawContentType === 'image/jpg' ? 'image/jpeg' : rawContentType;
       const arrayBuffer = await response.arrayBuffer();
       // Skip YouTube's ~1097 byte blank placeholder for missing maxres/sd
       if (arrayBuffer.byteLength < 1500 && (url.includes('maxresdefault') || url.includes('sddefault'))) {
@@ -88,7 +92,11 @@ export async function getYouTubeThumbnailBuffer(
         },
       });
       if (!response.ok) continue;
-      const contentType = response.headers.get('content-type') || 'image/jpeg';
+      const rawContentType = (response.headers.get('content-type') || 'image/jpeg').split(';')[0]!.trim().toLowerCase();
+      if (!/^image\/(jpeg|jpg|png|webp|avif|gif)$/.test(rawContentType)) {
+        continue;
+      }
+      const contentType = rawContentType === 'image/jpg' ? 'image/jpeg' : rawContentType;
       const arrayBuffer = await response.arrayBuffer();
       // YouTube returns a ~1097 byte blank placeholder when maxres/sd is absent
       if (arrayBuffer.byteLength < 1500 && (url.includes('maxresdefault') || url.includes('sddefault'))) {

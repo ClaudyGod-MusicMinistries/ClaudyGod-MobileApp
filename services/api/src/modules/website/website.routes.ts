@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { asyncHandler } from '../../lib/asyncHandler';
-import { UnauthorizedError } from '../../lib/errors';
+import { BadRequestError, UnauthorizedError } from '../../lib/errors';
 import { authenticate } from '../../middleware/authenticate';
 import { requirePrivilegedMfa } from '../../middleware/requirePrivilegedMfa';
 import { assertCapability } from '../../middleware/rbac';
@@ -15,6 +15,18 @@ export const websiteRouter = Router();
 
 websiteRouter.use(authenticate);
 websiteRouter.use(requirePrivilegedMfa);
+
+const SAFE_ROUTE_PARAM = /^[a-zA-Z0-9_-]{1,128}$/;
+
+for (const paramName of ['id', 'slug', 'entityType'] as const) {
+  websiteRouter.param(paramName, (_req, _res, next, rawValue) => {
+    if (typeof rawValue !== 'string' || !SAFE_ROUTE_PARAM.test(rawValue)) {
+      next(new BadRequestError(`Invalid ${paramName} parameter`, 'INVALID_ROUTE_PARAM'));
+      return;
+    }
+    next();
+  });
+}
 
 function requireAdmin(req: Request): CgmActor {
   if (!req.user) {

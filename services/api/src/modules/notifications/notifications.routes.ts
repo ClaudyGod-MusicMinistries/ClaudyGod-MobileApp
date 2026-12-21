@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
+import { requirePrivilegedMfa } from '../../middleware/requirePrivilegedMfa';
 import { requireCapability } from '../../middleware/rbac';
 import { validateSchema } from '../../lib/validation';
 import { asyncHandler } from '../../lib/asyncHandler';
@@ -11,8 +12,8 @@ import { NotificationsService } from './notifications.service';
 
 const router = Router();
 
-// All notification management endpoints require admin capability
-router.use(authenticate, requireCapability('notifications.manage'));
+// All notification management endpoints require authenticated MFA + admin capability
+router.use(authenticate, requirePrivilegedMfa, requireCapability('notifications.manage'));
 
 router.post(
   '/broadcast',

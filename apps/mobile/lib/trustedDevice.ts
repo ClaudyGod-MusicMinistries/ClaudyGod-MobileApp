@@ -7,6 +7,7 @@
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Platform } from 'react-native';
+import { deleteSecureItemSafe, getSecureItemSafe, setSecureItemSafe } from './secureStoreSafe';
 
 const SECURE_KEY = 'claudygod.trusted_device.v1';
 
@@ -63,14 +64,14 @@ export async function storeTrustedDeviceToken(
   expiresAt: string,
 ): Promise<void> {
   const payload: StoredTrustedDevice = { token, deviceLabel, expiresAt };
-  await SecureStore.setItemAsync(SECURE_KEY, JSON.stringify(payload), {
+  await setSecureItemSafe(SECURE_KEY, JSON.stringify(payload), {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 }
 
 export async function getTrustedDeviceToken(): Promise<StoredTrustedDevice | null> {
   try {
-    const raw = await SecureStore.getItemAsync(SECURE_KEY);
+    const raw = await getSecureItemSafe(SECURE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredTrustedDevice;
     if (!parsed.token || !parsed.expiresAt) return null;
@@ -85,7 +86,5 @@ export async function getTrustedDeviceToken(): Promise<StoredTrustedDevice | nul
 }
 
 export async function clearTrustedDeviceToken(): Promise<void> {
-  try {
-    await SecureStore.deleteItemAsync(SECURE_KEY);
-  } catch { /* ignore */ }
+  await deleteSecureItemSafe(SECURE_KEY);
 }

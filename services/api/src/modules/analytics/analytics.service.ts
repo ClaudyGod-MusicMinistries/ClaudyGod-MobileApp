@@ -59,7 +59,9 @@ export const listMostPlayedContent = async (params: {
          c.created_at,
          c.updated_at
        FROM agg
-       LEFT JOIN content_items c ON c.id::text = agg.content_id
+       INNER JOIN content_items c ON c.id::text = agg.content_id
+       WHERE c.visibility = 'published'
+         AND c.deleted_at IS NULL
        ORDER BY agg.play_count::int DESC, agg.last_played_at DESC
        LIMIT $1`,
       [params.limit, params.windowDays],
