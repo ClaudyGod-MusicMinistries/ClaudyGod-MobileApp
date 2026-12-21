@@ -1,3 +1,7 @@
+import { reportException } from '../lib/sentry';
+
+const reportedSuppressed = new Set<string>();
+
 const NATIVE_OR_INTERNAL_PATTERNS = [
   /java\.lang\./i,
   /kotlin\./i,
@@ -45,6 +49,15 @@ export function sanitizeUserErrorMessage(error: unknown, fallback = DEFAULT_FALL
   }
 
   if (NATIVE_OR_INTERNAL_PATTERNS.some((pattern) => pattern.test(raw)) || raw.length > 220) {
+    // Forward suppressed raw native/internal errors to Sentry so developers
+    // see the exact stack trace in real time while users see clean copy.
+    if (!reportedSuppressed.has(raw)) {
+      if (reportedSuppressed.size > 50) reportedSuppressed.clear();
+      reportedSuppressed.add(raw);
+      reportException(error instanceof Error ? error : new Error(raw), {
+        tags: { area: 'ui-error-sanitizer' },
+      });
+    }
     return fallback;
   }
 

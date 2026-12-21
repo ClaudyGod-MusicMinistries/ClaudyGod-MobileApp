@@ -14,7 +14,10 @@ ${PROGUARD_MARKER}
 -keepclassmembers class * {
   @android.webkit.JavascriptInterface <methods>;
 }
-# Expo Modules Core & SecureStore (@Record / @Field reflection)
+# Expo Modules Core & SecureStore (@Record / @Field / Kotlin reflection under R8 fullMode)
+-keep class * implements expo.modules.kotlin.records.Record { *; }
+-keep class * extends expo.modules.kotlin.sharedobjects.SharedObject { *; }
+-keep enum * implements expo.modules.kotlin.types.Enumerable { *; }
 -keep class expo.modules.kotlin.records.** { *; }
 -keep @expo.modules.kotlin.records.Field class * { *; }
 -keepclassmembers class * {
@@ -22,7 +25,8 @@ ${PROGUARD_MARKER}
   @expo.modules.kotlin.records.Field <methods>;
 }
 -keep class expo.modules.securestore.** { *; }
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep class kotlin.Metadata { *; }
+-keepattributes *Annotation*,RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,Signature,InnerClasses,EnclosingMethod
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn org.conscrypt.**
