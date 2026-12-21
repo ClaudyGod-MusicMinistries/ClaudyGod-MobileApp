@@ -14,6 +14,7 @@ import {
   createContentSchema,
   createContentRequestSchema,
   listContentQuerySchema,
+  publicContentQuerySchema,
   reorderContentSchema,
   trendingContentQuerySchema,
   updateContentRequestStatusSchema,
@@ -62,13 +63,13 @@ function requireAdmin(user: unknown): JwtClaims {
 contentRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const parsed = validateSchema(listContentQuerySchema, req.query);
+    const parsed = validateSchema(publicContentQuerySchema, req.query);
     const query = {
       page: parsed.page ?? 1,
       limit: parsed.limit ?? 20,
       type: parsed.type,
-      status: parsed.status,
-      visibility: parsed.visibility,
+      status: 'published' as const,
+      visibility: 'published' as const,
       section: parsed.section,
       search: parsed.search,
       updatedAfter: parsed.updatedAfter,

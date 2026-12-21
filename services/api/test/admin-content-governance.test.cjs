@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const apiRoot = path.resolve(__dirname, '..');
+const { publicContentQuerySchema } = require('../dist/modules/content/content.schema.js');
+
+test('public content query schema rejects internal status and visibility overrides', () => {
+  const valid = publicContentQuerySchema.parse({ page: '1', limit: '20', type: 'video' });
+  assert.equal(valid.page, 1);
+  assert.equal(valid.limit, 20);
+  assert.equal(valid.type, 'video');
+
+  assert.throws(() => publicContentQuerySchema.parse({ visibility: 'draft' }));
+  assert.throws(() => publicContentQuerySchema.parse({ status: 'draft' }));
+});
+
+test('mobile feed and youtube endpoints enforce sole admin approval (no direct YouTube channel bypass)', () => {
+  const mobileServiceSource = fs.readFileSync(
+    path.join(apiRoot, 'src/modules/mobile/mobile.service.ts'),
+    'utf8',
+  );
+  const mobileRoutesSource = fs.readFileSync(
+    path.join(apiRoot, 'src/modules/mobile/mobile.routes.ts'),
+    'utf8',
+  );
+
+  assert.doesNotMatch(mobileServiceSource, /fetchYouTubeVideos/);
+  assert.doesNotMatch(mobileRoutesSource, /fetchYouTubeVideos/);
+  assert.match(mobileRoutesSource, /listPublishedYouTubeVideos/);
+  assert.match(mobileRoutesSource, /publicContentQuerySchema/);
+  assert.match(mobileServiceSource, /AND visibility = 'published'/);
+});

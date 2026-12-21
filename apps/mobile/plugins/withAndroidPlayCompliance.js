@@ -14,6 +14,15 @@ ${PROGUARD_MARKER}
 -keepclassmembers class * {
   @android.webkit.JavascriptInterface <methods>;
 }
+# Expo Modules Core & SecureStore (@Record / @Field reflection)
+-keep class expo.modules.kotlin.records.** { *; }
+-keep @expo.modules.kotlin.records.Field class * { *; }
+-keepclassmembers class * {
+  @expo.modules.kotlin.records.Field <fields>;
+  @expo.modules.kotlin.records.Field <methods>;
+}
+-keep class expo.modules.securestore.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn org.conscrypt.**

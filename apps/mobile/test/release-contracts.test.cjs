@@ -620,4 +620,14 @@ test('sentry plugin is conditionally registered to prevent EAS build failure whe
   assert.deepEqual(sentryEntry[1], { organization: 'my-org', project: 'my-proj' });
 });
 
+test('Android R8 compliance plugin preserves Expo SecureStore records and ErrorState sanitizes native exceptions', () => {
+  const pluginSource = fs.readFileSync(path.join(root, 'plugins/withAndroidPlayCompliance.js'), 'utf8');
+  assert.match(pluginSource, /expo\.modules\.kotlin\.records\.\*\*/);
+  assert.match(pluginSource, /expo\.modules\.securestore\.\*\*/);
+
+  const errorStateSource = fs.readFileSync(path.join(root, 'components/ui/ErrorState.tsx'), 'utf8');
+  assert.match(errorStateSource, /sanitizeUserErrorMessage/);
+});
+
+
 

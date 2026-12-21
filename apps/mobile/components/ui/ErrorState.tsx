@@ -8,6 +8,7 @@ import { makeStyles } from '../../styles/makeStyles';
 import { AppButton } from './AppButton';
 import { FadeIn } from './FadeIn';
 import { SurfaceCard } from './SurfaceCard';
+import { sanitizeUserErrorMessage } from '../../util/errorSanitizer';
 
 type ErrorStateProps = {
   message: string;
@@ -35,8 +36,9 @@ export function ErrorState({ message, onRetry, title, variant = 'inline', retryL
   const styles = useStyles();
   const theme = useAppTheme();
   const isPage = variant === 'page';
+  const safeMessage = sanitizeUserErrorMessage(message);
   return (
-    <FadeIn replayKey={`${variant}:${message}`} from={6} duration={280}>
+    <FadeIn replayKey={`${variant}:${safeMessage}`} from={6} duration={280}>
       <SurfaceCard tone={isPage ? 'strong' : 'subtle'} style={isPage ? styles.pageCard : styles.inlineCard} accessibilityLiveRegion="polite">
         <View style={styles.headingRow}>
           <View style={styles.iconBox}><MaterialIcons name={isPage ? 'cloud-off' : 'error-outline'} size={isPage ? 25 : 21} color={theme.colors.danger} /></View>
@@ -45,7 +47,7 @@ export function ErrorState({ message, onRetry, title, variant = 'inline', retryL
             <CustomText variant={isPage ? 'display' : 'heading'} style={styles.title}>{title ?? (isPage ? 'Content could not be loaded' : 'Couldn’t load this')}</CustomText>
           </View>
         </View>
-        <CustomText variant="body" style={styles.message}>{message}</CustomText>
+        <CustomText variant="body" style={styles.message}>{safeMessage}</CustomText>
         {supportingText ? <View style={styles.notice}><MaterialIcons name="info-outline" size={17} color={theme.colors.textMuted} /><CustomText variant="caption" style={styles.noticeText}>{supportingText}</CustomText></View> : null}
         <AppButton title={retryLabel} variant={isPage ? 'gradient' : 'secondary'} size={isPage ? 'lg' : 'md'} fullWidth onPress={onRetry} />
       </SurfaceCard>

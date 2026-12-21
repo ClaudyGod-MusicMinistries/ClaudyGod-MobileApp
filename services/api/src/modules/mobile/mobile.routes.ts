@@ -3,15 +3,14 @@ import { z } from 'zod';
 import { asyncHandler } from '../../lib/asyncHandler';
 import { NotFoundError } from '../../lib/errors';
 import { validateSchema } from '../../lib/validation';
-import { listContentQuerySchema } from '../content/content.schema';
+import { publicContentQuerySchema } from '../content/content.schema';
 import { listPublicContent } from '../content/content.service';
 import { createDonationIntentSchema } from '../me/me.schema';
 import { createPublicDonationIntent } from '../me/me.service';
 import { attributeGuestReferral, createGuestRating, createGuestSupportRequest, getGuestSupportRequestStatuses, getOrCreateGuestReferral, recordGuestReferralShare } from '../me/me.service';
 import { guestFeedbackLimiter, guestSupportLimiter, referralLimiter } from '../../middleware/rateLimiter';
 import { youtubeListQuerySchema } from '../youtube/youtube.schema';
-import { fetchYouTubeVideos } from '../youtube/youtube.service';
-import { buildMobileFeed, getInstallationRecommendations, getMobileSectionDetail } from './mobile.service';
+import { buildMobileFeed, getInstallationRecommendations, getMobileSectionDetail, listPublishedYouTubeVideos } from './mobile.service';
 import { authenticateInstallation } from '../../middleware/authenticateInstallation';
 import { clearInstallationHistory, getInstallationHistory, getInstallationPreferences, getInstallationResumeTarget, recordInstallationActivation, registerInstallation, removeInstallationPushToken, resetInstallationRecommendations, saveInstallationPlaybackPosition, saveInstallationPushToken, subscribeInstallationToLive, updateInstallationPreferences } from './installation.service';
 import { installationPlaybackPositionSchema } from './installation.contracts';
@@ -176,13 +175,13 @@ mobileRouter.get(
 mobileRouter.get(
   '/content',
   asyncHandler(async (req, res) => {
-    const parsed = validateSchema(listContentQuerySchema, req.query);
+    const parsed = validateSchema(publicContentQuerySchema, req.query);
     const query = {
       page: parsed.page ?? 1,
       limit: parsed.limit ?? 20,
       type: parsed.type,
-      status: parsed.status,
-      visibility: parsed.visibility,
+      status: 'published' as const,
+      visibility: 'published' as const,
       section: parsed.section,
       search: parsed.search,
       updatedAfter: parsed.updatedAfter,
@@ -214,7 +213,7 @@ mobileRouter.get(
   '/youtube/videos',
   asyncHandler(async (req, res) => {
     const query = validateSchema(youtubeListQuerySchema, req.query);
-    const data = await fetchYouTubeVideos(query);
+    const data = await listPublishedYouTubeVideos(query);
     res.status(200).json(data);
   }),
 );

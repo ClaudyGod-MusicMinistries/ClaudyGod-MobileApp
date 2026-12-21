@@ -7,7 +7,6 @@ import { getMobileAppConfig } from '../appConfig/appConfig.service';
 import type { AdPlacementScreen, MobileAppConfig } from '../appConfig/appConfig.schema';
 import type { ContentSourceKind, ContentType } from '../content/content.types';
 import type { LiveSessionStatus } from '../live/live.types';
-import { fetchYouTubeVideos, type YouTubeVideoItem } from '../youtube/youtube.service';
 import type {
   MobileFeedItem,
   MobileFeedRail,
@@ -253,14 +252,20 @@ const buildRankScore = (item: MobileFeedItem, playCount: number): number => {
   return recencyScore + sectionBoost + liveBoost + engagementBoost + sourceBoost;
 };
 
+const extractYouTubeVideoId = (url: string | null | undefined): string | null => {
+  if (!url) return null;
+  const match = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/v\/)([a-zA-Z0-9_-]{11})/);
+  return match?.[1] ?? null;
+};
+
 const resolveContentImageUrl = (row: PublishedContentRow): string | null => {
   if (row.thumbnail_url && row.thumbnail_url.trim()) {
     return row.thumbnail_url;
   }
   if (row.source_kind === 'youtube' && row.media_url) {
-    const match = row.media_url.match(/(?:v=|\/embed\/|youtu\.be\/|\/v\/)([a-zA-Z0-9_-]{11})/);
-    if (match?.[1]) {
-      return `https://i.ytimg.com/vi/${match[1]}/hqdefault.jpg`;
+    const videoId = extractYouTubeVideoId(row.media_url);
+    if (videoId) {
+      return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
     }
   }
   return FALLBACK_IMAGE;
@@ -293,26 +298,6 @@ const toMobileFeedItem = (row: PublishedContentRow): MobileFeedItem => {
     metadata,
   };
 };
-
-const toYouTubeFeedItem = (item: YouTubeVideoItem): MobileFeedItem => ({
-  id: `yt:${item.youtubeVideoId}`,
-  title: item.title,
-  description: item.description || 'Latest release from the ministry YouTube feed.',
-  subtitle: item.channelTitle || 'ClaudyGod',
-  type: item.isLive ? 'live' : 'video',
-  imageUrl: item.thumbnailUrl || (item.youtubeVideoId ? `https://i.ytimg.com/vi/${item.youtubeVideoId}/hqdefault.jpg` : FALLBACK_IMAGE),
-  mediaUrl: item.url,
-  duration: item.duration || undefined,
-  channelName: item.channelTitle || undefined,
-  sourceKind: 'youtube',
-  appSections: normalizeTextList(item.suggestedAppSections),
-  tags: normalizeTextList(item.suggestedTags),
-  createdAt: item.publishedAt,
-  updatedAt: item.publishedAt,
-  isLive: item.isLive,
-  liveViewerCount: item.liveViewerCount,
-  notificationChannelId: item.isLive ? 'claudygod-live' : undefined,
-});
 
 const toLiveFeedItem = (row: LiveSessionFeedRow): MobileFeedItem => ({
   id: row.id,
@@ -661,19 +646,13 @@ interface UnifiedContentPool {
 }
 
 const loadUnifiedContentPool = async (sectionTokens: string[] = []): Promise<UnifiedContentPool> => {
-  const [publishedContent, taggedContent, liveSessions, mostPlayedResult, youtubeResult] = await Promise.all([
+  const [publishedContent, taggedContent, liveSessions, mostPlayedResult] = await Promise.all([
     loadPublishedContent(),
     loadContentTaggedIntoSections(sectionTokens),
     loadLiveSessions(),
     listMostPlayedContent({ limit: 12, windowDays: 90 }),
-    fetchYouTubeVideos({ maxResults: 20 }).catch(() => ({
-      channelId: '',
-      fetchedAt: new Date().toISOString(),
-      items: [] as YouTubeVideoItem[],
-    })),
   ]);
 
-  const youtubeItems = youtubeResult.items.map(toYouTubeFeedItem);
   const publishedById = new Map(publishedContent.map((item) => [item.id, item]));
   const playCountById = new Map<string, number>();
 
@@ -699,7 +678,7 @@ const loadUnifiedContentPool = async (sectionTokens: string[] = []): Promise<Uni
     } satisfies MobileFeedItem;
   });
 
-  const pool = dedupeItems([...liveSessions, ...publishedContent, ...taggedContent, ...youtubeItems, ...trending]);
+  const pool = dedupeItems([...liveSessions, ...publishedContent, ...taggedContent, ...trending]);
 
   const ranked = [...pool].sort((left, right) => {
     const scoreDiff =
@@ -923,5 +902,67 @@ export const getMobileSectionDetail = async (params: {
     limit: params.limit,
     total,
     hasMore: offset + items.length < total,
+  };
+};
+
+/**
+ * Returns strictly admin-approved (`visibility = 'published'`) YouTube-sourced
+ * items from PostgreSQL. Unapproved channel uploads never leak to mobile.
+ */
+export const listPublishedYouTubeVideos = async (params: {
+  maxResults?: number;
+  pageToken?: string;
+} = {}) => {
+  const limit = Math.min(Math.max(Number(params.maxResults ?? 20) || 20, 1), 50);
+  const offset = params.pageToken && /^\d+$/.test(params.pageToken) ? Number(params.pageToken) : 0;
+
+  let rows: Array<{
+    id: string;
+    external_source_id: string | null;
+    title: string;
+    description: string;
+    thumbnail_url: string | null;
+    media_url: string | null;
+    duration: string | null;
+    channel_name: string | null;
+    created_at: string | Date;
+    updated_at: string | Date;
+  }> = [];
+
+  try {
+    const result = await pool.query<(typeof rows)[number]>(
+      `SELECT id, external_source_id, title, description, thumbnail_url,
+              media_url, duration, channel_name, created_at, updated_at
+       FROM content_items
+       WHERE source_kind = 'youtube'
+         AND visibility = 'published'
+         AND deleted_at IS NULL
+       ORDER BY updated_at DESC, created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limit + 1, offset],
+    );
+    rows = result.rows;
+  } catch (error) {
+    if (!isMissingDatabaseStructureError(error) && !isDatabaseConnectivityError(error)) {
+      throw error;
+    }
+  }
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
+  return {
+    items: pageRows.map((row) => ({
+      id: row.id,
+      youtubeVideoId: row.external_source_id ?? extractYouTubeVideoId(row.media_url) ?? '',
+      title: row.title,
+      description: row.description,
+      channelTitle: row.channel_name || 'ClaudyGod',
+      publishedAt: new Date(row.updated_at || row.created_at).toISOString(),
+      thumbnailUrl: row.thumbnail_url || FALLBACK_IMAGE,
+      url: row.media_url || '',
+      duration: row.duration || undefined,
+    })),
+    nextPageToken: hasMore ? String(offset + limit) : null,
   };
 };

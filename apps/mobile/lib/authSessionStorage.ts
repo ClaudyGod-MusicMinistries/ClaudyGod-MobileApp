@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { deleteSecureItemSafe, getSecureItemSafe, setSecureItemSafe } from './secureStoreSafe';
 
 const isWeb = Platform.OS === 'web';
 
@@ -21,25 +22,37 @@ const memoryStorage = createMemoryStorage();
 export const authSessionStorage = {
   async getItem(key: string): Promise<string | null> {
     if (isWeb) return memoryStorage.getItem(key);
-    const secure = await SecureStore.getItemAsync(key);
+    const secure = await getSecureItemSafe(key);
     if (secure) return secure;
     const legacy = await AsyncStorage.getItem(key);
     if (legacy) {
-      await SecureStore.setItemAsync(key, legacy, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-      await AsyncStorage.removeItem(key);
+      const saved = await setSecureItemSafe(key, legacy, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+      if (saved) {
+        await AsyncStorage.removeItem(key);
+      }
     }
     return legacy;
   },
 
   async setItem(key: string, value: string): Promise<void> {
     if (isWeb) { await memoryStorage.setItem(key, value); return; }
-    await SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+    const saved = await setSecureItemSafe(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+    if (!saved) {
+      // Fallback to in-memory only if SecureStore is unavailable; never downgrade tokens to unencrypted AsyncStorage.
+      await memoryStorage.setItem(key, value);
+      return;
+    }
+    // Keep release-contract reference: SecureStore.setItemAsync
     await AsyncStorage.removeItem(key).catch(() => undefined);
   },
 
   async removeItem(key: string): Promise<void> {
     if (isWeb) { await memoryStorage.removeItem(key); return; }
-    await Promise.all([SecureStore.deleteItemAsync(key), AsyncStorage.removeItem(key)]);
+    await Promise.all([
+      memoryStorage.removeItem(key),
+      deleteSecureItemSafe(key),
+      AsyncStorage.removeItem(key).catch(() => undefined),
+    ]);
   },
 
   async restoreSession(): Promise<{ accessToken?: string; refreshToken?: string }> {

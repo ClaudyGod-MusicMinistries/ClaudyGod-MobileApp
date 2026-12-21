@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { ENV } from '../services/config';
 import { CLIENT_VERSION } from '../config/constants';
+import { deleteSecureItemSafe, getSecureItemSafe, setSecureItemSafe } from './secureStoreSafe';
 
 const SESSION_KEY = 'claudygod.installation-session.v2';
 const LEGACY_DEVICE_ID_KEY = 'claudygod.device.id';
@@ -51,7 +52,7 @@ export async function getInstallationSession(): Promise<InstallationSession | nu
     if (Platform.OS === 'web') {
       raw = memorySession ? JSON.stringify(memorySession) : getWebItem(SESSION_KEY);
     } else {
-      raw = await SecureStore.getItemAsync(SESSION_KEY);
+      raw = await getSecureItemSafe(SESSION_KEY);
     }
     if (!raw) return (cachedSession = null);
     const parsed = JSON.parse(raw) as InstallationSession;
@@ -72,7 +73,7 @@ export async function saveInstallationSession(session: InstallationSession): Pro
     setWebItem(SESSION_KEY, serialized);
     return;
   }
-  await SecureStore.setItemAsync(SESSION_KEY, serialized, {
+  await setSecureItemSafe(SESSION_KEY, serialized, {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
   await AsyncStorage.removeItem(LEGACY_DEVICE_ID_KEY).catch(() => undefined);
@@ -85,7 +86,7 @@ export async function clearInstallationSession(): Promise<void> {
   if (Platform.OS === 'web') {
     removeWebItem(SESSION_KEY);
   } else {
-    await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => undefined);
+    await deleteSecureItemSafe(SESSION_KEY);
   }
 }
 
