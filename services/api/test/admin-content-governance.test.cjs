@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const apiRoot = path.resolve(__dirname, '..');
 const { publicContentQuerySchema } = require('../dist/modules/content/content.schema.js');
+const { engagementListQuerySchema } = require('../dist/modules/me/me.schema.js');
 
 test('public content query schema rejects internal status and visibility overrides', () => {
   const valid = publicContentQuerySchema.parse({ page: '1', limit: '20', type: 'video' });
@@ -85,4 +86,9 @@ test('website proxy validates route parameters against traversal', () => {
   );
   assert.match(websiteRoutesSource, /SAFE_ROUTE_PARAM/);
   assert.match(websiteRoutesSource, /websiteRouter\.param/);
+});
+
+test('engagement list query schema accepts limit=100 for signed-in library history', () => {
+  const parsed = engagementListQuerySchema.parse({ limit: '100' });
+  assert.equal(parsed.limit, 100);
 });

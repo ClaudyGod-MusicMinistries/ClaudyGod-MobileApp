@@ -271,8 +271,9 @@ export async function fetchTrendingSearches(limit = 8): Promise<string[]> {
 // feed's internal limit of 12.
 export async function fetchMeRecentlyPlayed(limit = 12): Promise<FeedCardItem[]> {
   try {
+    const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 100);
     const response = await apiFetchWithMobileSession<EngagementFeedResponse>(
-      `/v1/me/engagement/recently-played?limit=${limit}`,
+      `/v1/me/engagement/recently-played?limit=${safeLimit}`,
     );
     return response.items.map(normalizeFeedItem);
   } catch (error) {

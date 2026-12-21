@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { FeedCardItem } from '../services/contentService';
 
 const KEYS = {
+  owner:       'claudygod.user.storage_owner',
   favorites:   'claudygod.user.favorites',
   history:     'claudygod.user.history',
   preferences: 'claudygod.user.preferences',
@@ -75,6 +76,30 @@ export async function addHistory(item: FeedCardItem): Promise<void> {
 
 export async function clearHistory(): Promise<void> {
   await AsyncStorage.removeItem(KEYS.history);
+}
+
+export async function getStorageOwner(): Promise<string> {
+  try {
+    return (await AsyncStorage.getItem(KEYS.owner)) || 'guest';
+  } catch {
+    return 'guest';
+  }
+}
+
+export async function setStorageOwner(ownerId: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.owner, ownerId || 'guest');
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function clearAccountLibraryCache(): Promise<void> {
+  await Promise.all([
+    AsyncStorage.removeItem(KEYS.favorites).catch(() => undefined),
+    AsyncStorage.removeItem(KEYS.history).catch(() => undefined),
+    AsyncStorage.setItem(KEYS.owner, 'guest').catch(() => undefined),
+  ]);
 }
 
 // ── Preferences ────────────────────────────────────────────────────────────

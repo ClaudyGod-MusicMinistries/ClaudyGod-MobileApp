@@ -133,7 +133,29 @@ const syncSupabaseUser = async (user: SupabaseUser): Promise<JwtClaims> => {
 
 export const resolveAuthenticatedUser = async (token: string): Promise<JwtClaims> => {
   try {
-    return verifyAccessToken(token);
+    const claims = verifyAccessToken(token);
+    // Verify live account status and role in PostgreSQL so deactivated or
+    // demoted accounts lose access immediately rather than waiting for JWT TTL.
+    const result = await pool.query<{
+      role: UserRole;
+      is_active: boolean;
+      display_name: string;
+    }>(
+      `SELECT role, is_active, display_name
+       FROM app_users
+       WHERE id = $1
+       LIMIT 1`,
+      [claims.sub],
+    );
+    const row = result.rows[0];
+    if (!row || !row.is_active) {
+      throw new Error('Account is inactive or no longer exists');
+    }
+    return {
+      ...claims,
+      role: row.role,
+      displayName: row.display_name || claims.displayName,
+    };
   } catch (jwtError) {
     if (!env.SUPABASE_ENABLED || !supabaseAdmin) {
       throw jwtError;

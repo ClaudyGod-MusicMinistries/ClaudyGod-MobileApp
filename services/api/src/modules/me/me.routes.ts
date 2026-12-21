@@ -3,6 +3,7 @@ import { asyncHandler } from '../../lib/asyncHandler';
 import { UnauthorizedError } from '../../lib/errors';
 import { validateSchema } from '../../lib/validation';
 import { authenticate } from '../../middleware/authenticate';
+import { requireCapability } from '../../middleware/rbac';
 import {
   createDonationIntentSchema,
   createPrivacyDeleteRequestSchema,
@@ -60,7 +61,7 @@ import {
 
 export const meRouter = Router();
 
-meRouter.use(authenticate);
+meRouter.use(authenticate, requireCapability('profile.self_manage'));
 
 function requireUser(req: Request) {
   if (!req.user) {

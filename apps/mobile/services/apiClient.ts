@@ -8,13 +8,27 @@ export class ApiError extends Error {
   status: number;
   isNetworkError: boolean;
   isTimeout: boolean;
+  endpoint?: string;
+  method?: string;
+  code?: string;
+  details?: unknown;
 
-  constructor(status: number, message: string, isNetworkError = false, isTimeout = false) {
+  constructor(
+    status: number,
+    message: string,
+    isNetworkError = false,
+    isTimeout = false,
+    meta?: { endpoint?: string; method?: string; code?: string; details?: unknown },
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.isNetworkError = isNetworkError;
     this.isTimeout = isTimeout;
+    this.endpoint = meta?.endpoint;
+    this.method = meta?.method;
+    this.code = meta?.code;
+    this.details = meta?.details;
   }
 }
 
@@ -98,11 +112,20 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       }
 
       let message = '';
+      let errorCode: string | undefined;
+      let errorDetails: unknown;
       try {
         const contentType = response.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
-          const payload = (await response.json()) as { message?: string; error?: string };
+          const payload = (await response.json()) as {
+            message?: string;
+            error?: string;
+            code?: string;
+            details?: unknown;
+          };
           message = payload.message || payload.error || '';
+          errorCode = payload.code;
+          errorDetails = payload.details;
         } else {
           message = await response.text();
         }
@@ -123,14 +146,26 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
         }[response.status] ||
         `Request failed with status ${response.status}`;
 
+      const method = init?.method ?? 'GET';
       reportBreadcrumb({
         category: 'http',
-        message: `${init?.method ?? 'GET'} ${path} -> ${response.status}`,
+        message: `${method} ${path} -> ${response.status}`,
         level: 'warning',
-        data: { status: response.status },
+        data: {
+          status: response.status,
+          endpoint: path,
+          method,
+          code: errorCode,
+          details: errorDetails,
+        },
       });
 
-      throw new ApiError(response.status, errorMessage);
+      throw new ApiError(response.status, errorMessage, false, false, {
+        endpoint: path,
+        method,
+        code: errorCode,
+        details: errorDetails,
+      });
     }
 
     reportBreadcrumb({

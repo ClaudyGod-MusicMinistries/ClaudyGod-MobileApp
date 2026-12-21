@@ -18,6 +18,8 @@ import { TVTouchable } from '../../components/ui/TVTouchable';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { fetchUserProfileMetrics } from '../../services/supabaseAnalytics';
 import { clearMobileSession } from '../../services/authService';
+import { clearAccountLibraryCache } from '../../lib/localUserStorage';
+import { useLocalContent } from '../../hooks/useLocalContent';
 import { useRequireMobileSession } from './useRequireMobileSession';
 import { APP_ROUTES } from '../../util/appRoutes';
 import { useToast } from '../../context/ToastContext';
@@ -135,11 +137,13 @@ export default function Profile() {
   const device = useDeviceClass();
   const { showToast } = useToast();
   const isAuthorized = useRequireMobileSession();
+  const { favorites, refreshLibrary } = useLocalContent();
   const [metrics, setMetrics] = useState({
     email: '',
     displayName: '',
     totalPlays: 0,
     liveSubscriptions: 0,
+    synced: false,
   });
   const [isLogoutSheetVisible, setIsLogoutSheetVisible] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -180,7 +184,11 @@ export default function Profile() {
 
   const signOut = async () => {
     setIsSigningOut(true);
-    try { await clearMobileSession(); } catch { /* continue */ }
+    try {
+      await clearMobileSession();
+      await clearAccountLibraryCache();
+      await refreshLibrary();
+    } catch { /* continue */ }
     setIsSigningOut(false);
     setIsLogoutSheetVisible(false);
     showToast({ title: 'Signed out', message: 'Your session has been closed.', tone: 'info' });
@@ -308,11 +316,11 @@ export default function Profile() {
                 },
               ]}
             >
-              <StatPill value={metrics.totalPlays} label="Plays" theme={theme} />
+              <StatPill value={metrics.synced ? metrics.totalPlays : '—'} label="Plays" theme={theme} />
               <View style={[styles.statDivider, { backgroundColor: theme.colors.divider }]} />
-              <StatPill value={metrics.liveSubscriptions} label="Live alerts" theme={theme} />
+              <StatPill value={favorites.length} label="Saved" theme={theme} />
               <View style={[styles.statDivider, { backgroundColor: theme.colors.divider }]} />
-              <StatPill value="" label="Active" icon="verified" iconColor={theme.colors.primary} theme={theme} />
+              <StatPill value={metrics.synced ? metrics.liveSubscriptions : '—'} label="Live alerts" theme={theme} />
             </View>
           </FadeIn>
 
