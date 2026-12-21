@@ -66,6 +66,8 @@ export async function trackPlayEvent(input: PlayEventInput): Promise<void> {
       title: input.title,
       source: input.source ?? 'unknown',
     });
+    void queryClient.invalidateQueries({ queryKey: ['me-metrics'] });
+    void queryClient.invalidateQueries({ queryKey: ['feed'] });
     reportBreadcrumb({ category: 'engagement', message: 'play-event recorded', level: 'info', data: { source: input.source } });
   } catch (error) {
     // This used to fail completely silently — a genuinely broken recording

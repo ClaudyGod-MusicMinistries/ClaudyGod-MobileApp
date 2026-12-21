@@ -15,6 +15,10 @@ export function useContentFeed() {
     queryKey: ['feed', deviceId],
     queryFn: loadFeed,
     enabled: isReady && Boolean(deviceId),
+    staleTime: 45_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
   });
 
   const feed = useMemo(() => {

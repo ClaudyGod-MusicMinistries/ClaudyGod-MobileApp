@@ -244,6 +244,22 @@ export class PushNotificationService {
       subscription.remove();
     };
   }
+
+  async addNotificationReceivedListener(
+    listener: (_data: Record<string, unknown>) => void,
+  ): Promise<(() => void) | null> {
+    const notifications = await getNotificationsModule();
+    if (!notifications) return null;
+
+    const subscription = notifications.addNotificationReceivedListener((notification) => {
+      const data = notification.request.content.data as Record<string, unknown> | undefined;
+      listener(data ?? {});
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }
 }
 
 export const pushNotificationService = PushNotificationService.getInstance();

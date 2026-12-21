@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { fetchInstallationRecentlyPlayed, fetchMeRecentlyPlayed, type FeedCardItem } from '../services/contentService';
 import {
   addFavorite,
@@ -186,6 +188,9 @@ export function LocalContentProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleFavorite = useCallback(async (item: FeedCardItem) => {
+    if (Platform.OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    }
     if (favorites.some((entry) => entry.id === item.id)) await removeFromFavorites(item.id);
     else await addToFavorites(item);
   }, [addToFavorites, favorites, removeFromFavorites]);
